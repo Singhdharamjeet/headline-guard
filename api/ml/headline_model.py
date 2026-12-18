@@ -57,7 +57,7 @@ def hand_features(h: str) ->list:
 class HeadLineModel:
     def __init__(self):
         self.word = TfidfVectorizer(ngram_range=(1,2), min_df=1, max_features=30000,   #tf-idf over single words and word pairs.
-                                    subliner_tf = True, lowercase=True)
+                                    sublinear_tf = True, lowercase=True)
         self.char = TfidfVectorizer(analyzer="char_wb", ngram_range=(3,5), min_df=2,   # tf-idf over chunks, which handles misspelling and odd styling
                                     max_features=30000, sublinear_tf=True)
         self.clf = LogisticRegression(max_iter=1000, class_weight="balanced")           #the classifier stops it from favoring the larger class
@@ -73,15 +73,15 @@ class HeadLineModel:
             self.scale = raw.max(axis=0, keepdims=True) + 1e-9
             parts = [self.word.fit_transform(texts), self.char.fit_transform(texts)]
         else:
-            parts = [self.word.trasnform(texts), self.char.transform(texts)]
+            parts = [self.word.transform(texts), self.char.transform(texts)]
         parts.append(csr_matrix(raw/self.scale))
         return hstack(parts).tocsr()
 
     def fit(self, texts, labels):                                                          #learn from headlines ans labels
-        self.clf.fir(self._X(list(texts), fir=True), list(labels))
+        self.clf.fit(self._X(list(texts), fit=True), list(labels))
         return self
 
-    def predict(self, texts):
+    def predict_proba(self, texts):
         return self.clf.predict_proba(self._X(list(texts)))[:,1]                            #Returns the probability that a headline is clickbait/ fake
 
     def explain(self, text, top_k=5):
