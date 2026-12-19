@@ -1,69 +1,135 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";
+
+type Word = { word: string; weight: number };
+type Part = { score: number; label: string; words: Word[] } | null;
+type Result = { clickbait: Part; fake: Part };
+
+function Highlight({ text, words }: { text: string; words: string[] }) {
+  const set = new Set(words.map((w) => w.toLowerCase()));
+  return (
+    <p className="text-lg">
+      {text.split(/(\s+)/).map((tok, i) => {
+        const clean = tok.toLowerCase().split("'")[0].replace(/[^a-z0-9]/g, "");
+        return set.has(clean) ? (
+          <mark key={i} className="rounded bg-yellow-200 px-0.5 text-black">{tok}</mark>
+        ) : (
+          <span key={i}>{tok}</span>
+        );
+      })}
+    </p>
+  );
+}
+
+function Bar({ title, part }: { title: string; part: Part }) {
+  if (!part) return null;
+  const pct = Math.round(part.score * 100);
+  const color = pct >= 70 ? "bg-red-500" : pct >= 40 ? "bg-amber-500" : "bg-green-500";
+  return (
+    <div className="rounded-xl border p-4">
+      <div className="flex justify-between text-sm font-medium">
+        <span>{title}</span>
+        <span>{part.label} · {pct}%</span>
+      </div>
+      <div className="mt-2 h-2 rounded bg-gray-200">
+        <div className={`h-2 rounded ${color}`} style={{ width: `${pct}%` }} />
+      </div>
+      {part.words.length > 0 && (
+        <p className="mt-3 text-sm opacity-70">
+          Signals: {part.words.map((w) => w.word).join(", ")}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function Home() {
+  const [text, setText] = useState("");
+  const [checked, setChecked] = useState("");
+  const [res, setRes] = useState<Result | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [fbMsg, setFbMsg] = useState("");
+
+  async function check() {
+    setLoading(true);
+    setError("");
+    setRes(null);
+    setFbMsg("");
+    try {
+      const r = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ headline: text }),
+      });
+      if (!r.ok) throw new Error("Please enter a headline of 3 to 300 characters.");
+      setRes(await r.json());
+      setChecked(text);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function sendFeedback(correct: boolean) {
+    const r = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        headline: checked,
+        clickbait_score: res?.clickbait?.score ?? null,
+        fake_score: res?.fake?.score ?? null,
+        correct,
+      }),
+    });
+    setFbMsg(r.ok ? "Thanks for the feedback." : "Feedback could not be saved yet.");
+  }
+
+  const signalWords = res?.clickbait?.words.map((w) => w.word) ?? [];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto max-w-2xl p-6">
+      <h1 className="text-2xl font-semibold">Headline checker</h1>
+      <p className="mt-1 text-sm opacity-70">
+        Flags clickbait style and suspicious wording. It does not verify facts.
+      </p>
+
+      <textarea
+        className="mt-4 w-full rounded-xl border bg-transparent p-3"
+        rows={3}
+        maxLength={300}
+        placeholder="Paste a headline…"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button
+        onClick={check}
+        disabled={loading || text.trim().length < 3}
+        className="mt-3 rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-black"
+      >
+        {loading ? "Checking…" : "Check"}
+      </button>
+
+      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+
+      {res && (
+        <div className="mt-6 space-y-3">
+          <Highlight text={checked} words={signalWords} />
+          <Bar title="Clickbait" part={res.clickbait} />
+          <Bar title="Fake-news suspicion" part={res.fake} />
+          <div className="text-sm">
+            {fbMsg || (
+              <>
+                Was this right?{" "}
+                <button className="underline" onClick={() => sendFeedback(true)}>Yes</button>
+                {" · "}
+                <button className="underline" onClick={() => sendFeedback(false)}>No</button>
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+    </main>
   );
 }
