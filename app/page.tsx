@@ -62,7 +62,8 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ headline: text }),
       });
-      if (!r.ok) throw new Error("Please enter a headline of 3 to 300 characters.");
+      if (r.status === 422) throw new Error("Please enter a headline of 3 to 300 characters.");
+      if (!r.ok) throw new Error(`Server error (${r.status}). Is the API running?`);
       setRes(await r.json());
       setChecked(text);
     } catch (e) {
