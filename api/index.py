@@ -59,14 +59,28 @@ class FeedbackIn(BaseModel):
 def feedback(f: FeedbackIn):
     url = os.environ.get("DATABASE_URL")
     if not url:
-        raise HTTPException(status_code=503, detail="Database are configured")
+        raise HTTPException(status_code=503, detail="Database not configured")
     import psycopg
 
-    with psycopg.connect(url) as conn:
-        conn.execute(
-            "Insert into feedback (headline, clickbait_score, fake_score, correct)"
-            "values (%s, %s, %s, %s)", 
-            (f.headline, f.clickbait_score, f.fake_score,  f.correct),
-        )
-
+    try:
+        with psycopg.connect(url, connect_timeout=5) as conn:
+            conn.execute(
+                """
+                create table if not exists feedback (
+                    id serial primary key,
+                    headline text not null,
+                    clickbait_score real,
+                    fake_score real,
+                    correct boolean not null,
+                    created_at timestamptz default now()
+                )
+                """
+            )
+            conn.execute(
+                "insert into feedback (headline, clickbait_score, fake_score, correct) "
+                "values (%s, %s, %s, %s)",
+                (f.headline.strip(), f.clickbait_score, f.fake_score, f.correct),
+            )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Could not save feedback")
     return {"ok": True}
