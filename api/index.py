@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from ml.headline_model import HeadLineModel
+from fact_check import fact_check_headline
 
 app = FastAPI(title="Headline Checker")
 
@@ -47,6 +48,14 @@ def predict(body: PredictIn):
         "clickbait": run("clickbait", "clickbait", "normal", text),
         "fake": run("fakenews", "suspicious", "no strong signals", text),
     }
+
+
+@app.post("/api/fact-check")
+def fact_check(body: PredictIn):
+    text = body.headline.strip()
+    if len(text) < 3:
+        raise HTTPException(status_code=422, detail="Headline too short")
+    return fact_check_headline(text)
 
 class FeedbackIn(BaseModel):
     headline: str = Field(max_length=300)
