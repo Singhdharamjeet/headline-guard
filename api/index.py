@@ -45,7 +45,7 @@ def predict(body: PredictIn):
         raise HTTPException(status_code=422, detail = "Headline too short")
     return{
         "clickbait": run("clickbait", "clickbait", "normal", text),
-        "fake": run("fakenews", "likely fake", "likely real", text),
+        "fake": run("fakenews", "suspicious", "no strong signals", text),
     }
 
 class FeedbackIn(BaseModel):

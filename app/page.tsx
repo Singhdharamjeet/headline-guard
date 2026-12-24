@@ -118,7 +118,10 @@ export default function Home() {
         <div className="mt-6 space-y-3">
           <Highlight text={checked} words={signalWords} />
           <Bar title="Clickbait" part={res.clickbait} />
-          <Bar title="Fake-news suspicion" part={res.fake} />
+          <Bar title="Suspicious-wording score" part={res.fake} />
+          <p className="text-xs opacity-60">
+  Scores reflect writing style learned from past examples. They are not fact-checks.
+</p>
           <div className="text-sm">
             {fbMsg || (
               <>
