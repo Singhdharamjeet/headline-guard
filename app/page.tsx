@@ -87,6 +87,14 @@ export default function Home() {
     setFbMsg(r.ok ? "Thanks for the feedback." : "Feedback could not be saved yet.");
   }
 
+  function clear() {
+    setText("");
+    setChecked("");
+    setRes(null);
+    setError("");
+    setFbMsg("");
+  }
+
   const signalWords = res?.clickbait?.words.map((w) => w.word) ?? [];
 
   return (
@@ -104,13 +112,23 @@ export default function Home() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button
-        onClick={check}
-        disabled={loading || text.trim().length < 3}
-        className="mt-3 rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-black"
-      >
-        {loading ? "Checking…" : "Check"}
-      </button>
+      <div className="mt-3 flex gap-2">
+        <button
+          onClick={check}
+          disabled={loading || text.trim().length < 3}
+          className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50 dark:bg-white dark:text-black"
+        >
+          {loading ? "Checking…" : "Check"}
+        </button>
+        <button
+          type="button"
+          onClick={clear}
+          disabled={loading || (!text && !checked && !res && !error && !fbMsg)}
+          className="rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700"
+        >
+          Clear
+        </button>
+      </div>
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
